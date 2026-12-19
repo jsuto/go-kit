@@ -15,7 +15,10 @@ jobs:
 
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.26"
+          go-version: "1.27.5"
 
       - name: Test logx
         run: go test -v -race ./pkg/logx/...
+
+      - name: Test session
+        run: go test -v -race ./pkg/session/...
