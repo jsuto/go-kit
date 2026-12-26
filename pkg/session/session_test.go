@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 const testCookie = "session_id"
@@ -171,18 +171,18 @@ func newApp(t *testing.T, store *memStore) *fiber.App {
 		Secure:          true,
 		SessionDuration: time.Hour,
 	}))
-	app.Get("/id", func(c *fiber.Ctx) error {
+	app.Get("/id", func(c fiber.Ctx) error {
 		return c.SendString(MustGetSessionID(c))
 	})
-	app.Get("/user", func(c *fiber.Ctx) error {
+	app.Get("/user", func(c fiber.Ctx) error {
 		return c.SendString(store.get(MustGetSessionID(c), "user"))
 	})
-	app.Post("/login", func(c *fiber.Ctx) error {
+	app.Post("/login", func(c fiber.Ctx) error {
 		if _, err := RegenerateSessionID(c); err != nil {
 			return c.Status(http.StatusInternalServerError).SendString(err.Error())
 		}
 		id := MustGetSessionID(c)
-		if err := store.HSet(c.UserContext(), id, map[string]string{"user": "jane.doe@example.com"}); err != nil {
+		if err := store.HSet(c.Context(), id, map[string]string{"user": "jane.doe@example.com"}); err != nil {
 			return err
 		}
 		return c.SendString(id)
@@ -336,13 +336,13 @@ func TestCookieRenewedForActiveSession(t *testing.T) {
 // doesn't send the old cookie: it would come after the login cookie
 // (review finding)
 func TestRenewalRacingLoginInsideHandler(t *testing.T) {
-	for name, inHandler := range map[string]func(c *fiber.Ctx, s *memStore, id string){
-		"another request logs in": func(_ *fiber.Ctx, s *memStore, id string) {
+	for name, inHandler := range map[string]func(c fiber.Ctx, s *memStore, id string){
+		"another request logs in": func(_ fiber.Ctx, s *memStore, id string) {
 			s.mu.Lock()
 			s.data[id] = map[string]string{"valid_till": strconv.FormatInt(time.Now().Add(time.Minute).Unix(), 10)}
 			s.mu.Unlock()
 		},
-		"this request logs in": func(c *fiber.Ctx, _ *memStore, _ string) {
+		"this request logs in": func(c fiber.Ctx, _ *memStore, _ string) {
 			if _, err := RegenerateSessionID(c); err != nil {
 				panic(err)
 			}
@@ -356,7 +356,7 @@ func TestRenewalRacingLoginInsideHandler(t *testing.T) {
 
 			app := fiber.New()
 			app.Use(NewSessionMiddleware(SessionMiddlewareConfig{Store: store, CookieName: testCookie, SessionDuration: time.Hour}))
-			app.Get("/slow", func(c *fiber.Ctx) error {
+			app.Get("/slow", func(c fiber.Ctx) error {
 				inHandler(c, store, id)
 				return c.SendString(MustGetSessionID(c))
 			})
@@ -637,7 +637,7 @@ func TestRegenerateCopiesPreLoginData(t *testing.T) {
 func TestRegenerateWithoutMiddleware(t *testing.T) {
 	app := fiber.New()
 	var got error
-	app.Get("/", func(c *fiber.Ctx) error {
+	app.Get("/", func(c fiber.Ctx) error {
 		_, got = RegenerateSessionID(c)
 		return nil
 	})
@@ -654,7 +654,7 @@ func TestSameSiteConfigured(t *testing.T) {
 	app.Use(NewSessionMiddleware(SessionMiddlewareConfig{
 		Store: newMemStore(), CookieName: testCookie, Secure: true, SameSite: "None", SessionDuration: time.Hour,
 	}))
-	app.Get("/id", func(c *fiber.Ctx) error { return c.SendString(MustGetSessionID(c)) })
+	app.Get("/id", func(c fiber.Ctx) error { return c.SendString(MustGetSessionID(c)) })
 
 	r := do(t, app, http.MethodGet, "/id", "")
 	if r.cookie == nil || r.cookie.SameSite != http.SameSiteNoneMode {
