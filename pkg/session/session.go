@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 // sessionIDBytes is the number of random bytes of a session ID; its hex form
@@ -64,7 +64,7 @@ func NewSessionMiddleware(config SessionMiddlewareConfig) fiber.Handler {
 
 	cfg := &config
 
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		ctx := context.Background()
 
 		c.Locals(localsConfig, cfg)
@@ -163,7 +163,7 @@ func NewSessionMiddleware(config SessionMiddlewareConfig) fiber.Handler {
 // ID never leads to the new session, so whoever planted it gets nothing. Call
 // it on every successful authentication, before saving the user into the
 // session. On an error the login must fail: the old session may still exist.
-func RegenerateSessionID(c *fiber.Ctx) (string, error) {
+func RegenerateSessionID(c fiber.Ctx) (string, error) {
 	cfg, ok := c.Locals(localsConfig).(*SessionMiddlewareConfig)
 	if !ok || cfg == nil {
 		return "", ErrNoSessionMiddleware
@@ -174,7 +174,7 @@ func RegenerateSessionID(c *fiber.Ctx) (string, error) {
 		return "", err
 	}
 
-	ctx := c.UserContext()
+	ctx := c.Context()
 
 	oldData, err := cfg.Store.HGetAll(ctx, oldSessionID)
 	if err != nil {
@@ -251,7 +251,7 @@ func replaceWithMarker(ctx context.Context, cfg *SessionMiddlewareConfig, sessio
 //
 // Deprecated: it accepts any cookie value as the session ID, so a client can
 // pick its own. The session middleware no longer uses it.
-func GetOrCreateSessionID(c *fiber.Ctx, cookieName string, secure bool, sameSite string, sessionDuration time.Duration) (sessionID string, isNew bool, err error) {
+func GetOrCreateSessionID(c fiber.Ctx, cookieName string, secure bool, sameSite string, sessionDuration time.Duration) (sessionID string, isNew bool, err error) {
 	cookie := c.Cookies(cookieName)
 	if cookie != "" {
 		return cookie, false, nil
@@ -308,7 +308,7 @@ func generateSessionID() (string, error) {
 }
 
 // newSession creates an empty session with a fresh ID and sets its cookie
-func newSession(ctx context.Context, c *fiber.Ctx, config *SessionMiddlewareConfig) (string, error) {
+func newSession(ctx context.Context, c fiber.Ctx, config *SessionMiddlewareConfig) (string, error) {
 	sessionID, err := createSession(ctx, config, config.SessionDuration)
 	if err != nil {
 		return "", err
@@ -340,7 +340,7 @@ func createSession(ctx context.Context, config *SessionMiddlewareConfig, ttl tim
 	return sessionID, nil
 }
 
-func setCookie(c *fiber.Ctx, config *SessionMiddlewareConfig, sessionID string) {
+func setCookie(c fiber.Ctx, config *SessionMiddlewareConfig, sessionID string) {
 	c.Cookie(&fiber.Cookie{
 		Name:     config.CookieName,
 		Value:    sessionID,
@@ -353,7 +353,7 @@ func setCookie(c *fiber.Ctx, config *SessionMiddlewareConfig, sessionID string) 
 }
 
 // GetSessionID safely extracts session ID from Fiber Locals
-func GetSessionID(c *fiber.Ctx) (string, error) {
+func GetSessionID(c fiber.Ctx) (string, error) {
 	val := c.Locals(localsSessionID)
 	if val == nil {
 		return "", fiber.ErrUnauthorized
@@ -366,7 +366,7 @@ func GetSessionID(c *fiber.Ctx) (string, error) {
 }
 
 // MustGetSessionID returns the session ID or panics if not found
-func MustGetSessionID(c *fiber.Ctx) string {
+func MustGetSessionID(c fiber.Ctx) string {
 	sessionID, err := GetSessionID(c)
 	if err != nil {
 		panic("missing session ID")
